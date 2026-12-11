@@ -1,0 +1,496 @@
+ANALYSIS LOG v2 (English): fixed test vs adaptive test, NMT prototype data
+Date: 2026-12-10. Data source: Google Sheets (sheet 'nmt'), 41 adaptive-test sessions.
+Tools: Python 3, pandas, numpy, scipy (Mann-Whitney U, Kruskal-Wallis, Spearman, Shapiro-Wilk, normal CDF), seaborn/matplotlib, python-docx.
+
+RESEARCH QUESTION (updated): Does one fixed item set measure students well across the ability range and fairly across test days, and would a level-adaptive test improve on this?
+H1 fit, H2 precision, H3 variants of different difficulty.
+
+SURVEY FIGURES CHECKED (KSE Institute report, May 2026, institute.kse.ua):
+ - reasons for inequality, 11th graders: different variants on different days 68% (n=1067 11th graders)
+ - reasons for inequality, first-years: different variants on different days 71% (n=251 first-years)
+ - teachers: only 8% say the test reflects exclusively real knowledge; 35% say knowledge + test-taking skills (n=416 teachers)
+ - context: 62% of first-years and 52% of 11th graders see conditions as equal; 85% of teachers agree the NMT gives equal conditions
+ Note: another source (testportal.gov.ua slide deck, Sept 2026) gives 68% for both 11th graders and first-years; the KSE report itself says 71% for first-years.
+
+MODEL ASSUMPTIONS FOR THE SIMULATION
+ - Rasch (1PL): P(correct) = 1/(1+exp(-(theta-b))); item information = p(1-p); SE = 1/sqrt(sum of information)
+ - Fixed form: 20 items, difficulties evenly spaced over +/-1.5 logits around the sample median theta (1.09); sensitivity: +/-1.0, +/-2.0, centre -0.5/0.5/1.09/2.0
+ - Observed theta treated as true ability. Level cutoffs = midpoints of gaps between adjacent levels: -1.615, -0.44, 0.25, 1.195
+ - Misclassification = mean of Phi(-distance_to_nearest_cutoff / SE)
+
+===== 1. DATA (as read from the sheet) =====
+subj  order  score  level    th   se  cor  n  dur  exits    sid
+ Eng      1    195      5  1.81 0.45   16 20    5      0 LID7G9
+ Eng      2    177      4  1.07 0.44   11 18    4      0 RX6A0J
+ Eng      1    183      5  1.30 0.44   12 18   17      4 J8DNIU
+ Eng      1    176      4  1.03 0.44   11 18   12      1 C1FNHM
+ Eng      2    200      5  2.02 0.47   17 20    6      0 44SUL0
+ Eng      2    183      5  1.30 0.44   12 18    5      0 F89XJ9
+ Eng      2    177      4  1.07 0.44   11 18    3      0 VD7F8Q
+ Eng      1    195      5  1.81 0.45   16 20    5      0 UKHT4M
+ Eng      1    189      5  1.56 0.45   14 19    8      0 KXYBV1
+ Eng      2    124      2 -1.05 0.45    6 19    2      0 M3D215
+ Eng      2    189      5  1.56 0.45   14 19    7      0 B8PKM2
+ Eng      1    161      4  0.44 0.45    9 17    6      2 IF4RBN
+ Eng      2    200      5  2.02 0.47   17 20   10      0 TAGP94
+ Eng      1    159      4  0.35 0.44   11 18   15      0 8JYX5A
+ Eng      1    176      4  1.06 0.44   11 18   10      2 KNDGRS
+ Eng      1    195      5  1.81 0.45   16 20    5      0 PW40WH
+ Mat      1    190      5  1.59 0.44   12 19   18      0 RX6A0J
+ Mat      2    145      3 -0.19 0.45    9 18    9      0 LID7G9
+ Mat      1    200      5  3.13 0.46   20 20   20      0 1PH6KF
+ Mat      2    163      4  0.53 0.44   11 18   15      6 J8DNIU
+ Mat      1    200      5  2.91 0.48   19 20   20      3 44SUL0
+ Mat      1    200      5  2.43 0.47   17 20   40      1 XUOUG6
+ Mat      1    200      5  3.13 0.46   20 20   22      0 0P48KV
+ Mat      1    183      5  1.32 0.44   13 19   19      3 G74D0Q
+ Mat      1    200      5  2.66 0.48   18 20   21      0 5EFCNG
+ Mat      1    200      5  2.68 0.48   18 20   16      8 F89XJ9
+ Mat      1    194      5  1.76 0.45   15 20   17      4 VD7F8Q
+ Mat      1    200      5  2.46 0.47   17 20   12      0 BC6V17
+ Mat      2    167      4  0.67 0.44   12 19   12      0 KXYBV1
+ Mat      1    154      3  0.15 0.44    9 18    7      0 M3D215
+ Mat      1    177      4  1.09 0.44   11 18   14      4 3YJGI2
+ Mat      1    200      5  1.99 0.46   16 20   11      0 B8PKM2
+ Mat      2    145      3 -0.21 0.44    9 18    9      0 IF4RBN
+ Mat      1    167      4  0.68 0.44   10 18   15      0 TAGP94
+ Mat      1    116      2 -1.34 0.45    6 18    1      2 53PBRV
+ Mat      1    149      3 -0.05 0.44    9 18   38      1 PX6RCE
+ Mat      1    103      1 -1.89 0.46    4 20   15      4 1OI0YO
+ Mat      1    133      2 -0.67 0.44    7 19    5      1 4O4BK6
+ Mat      1    100      1 -2.24 0.47    3 20    3      0 HTZFQP
+ Mat      1    131      2 -0.75 0.44    8 18   12      3 NH3432
+ Mat      1    119      2 -1.24 0.45    5 20    4      0 7R5QXZ
+
+===== 2. STANDARD TESTS (raw output of an_en.py) =====
+th English [16.     1.198  1.3    0.783 -1.05   2.02 ]
+th Mathematics [25.     0.824  0.68   1.634 -2.24   3.13 ]
+th all [41.     0.97   1.09   1.366 -2.24   3.13 ]
+score English [ 16.    179.938 183.     19.396 124.    200.   ]
+score Mathematics [ 25.    165.44  167.     33.963 100.    200.   ]
+score all [ 41.    171.098 177.     29.74  100.    200.   ]
+pct English [16.     0.675  0.667  0.138  0.316  0.85 ]
+pct Mathematics [25.     0.619  0.611  0.249  0.15   1.   ]
+pct all [41.     0.641  0.632  0.212  0.15   1.   ]
+dur English [16.     7.5    6.     4.258  2.    17.   ]
+dur Mathematics [25.    15.    15.     9.265  1.    40.   ]
+dur all [41.    12.073 11.     8.486  1.    40.   ]
+exits English [16.     0.562  0.     1.153  0.     4.   ]
+exits Mathematics [25.     1.6    0.     2.217  0.     8.   ]
+exits all [41.     1.195  0.     1.926  0.     8.   ]
+se English [1.60e+01 4.48e-01 4.50e-01 1.00e-02 4.40e-01 4.70e-01]
+se Mathematics [2.50e+01 4.53e-01 4.50e-01 1.50e-02 4.40e-01 4.80e-01]
+se all [4.10e+01 4.51e-01 4.50e-01 1.30e-02 4.40e-01 4.80e-01]
+MW th [ 1.790e+02  5.836e-01 -1.050e-01]
+MW score [ 1.710e+02  4.426e-01 -1.450e-01]
+MW pct [ 1.745e+02  5.023e-01 -1.275e-01]
+MW dur [3.1e+02 3.4e-03 5.5e-01]
+foc all th [161.5      0.3096  -0.1925] 16
+foc all pct [161.       0.3016  -0.195 ]
+foc English 4 [10.5     0.1128 -0.5625]
+foc Mathematics 12 [68.      0.6053 -0.1282]
+shapiro English ShapiroResult(statistic=np.float64(0.8445057523156627), pvalue=np.float64(0.011321966424451688))
+shapiro Mathematics ShapiroResult(statistic=np.float64(0.9518397371230916), pvalue=np.float64(0.2757306568214182))
+shapiro all ShapiroResult(statistic=np.float64(0.9628996325863648), pvalue=np.float64(0.19848351788219115))
+kw all KruskalResult(statistic=np.float64(34.71013861040886), pvalue=np.float64(5.327766666836001e-07))
+kw English KruskalResult(statistic=np.float64(11.718750000000004), pvalue=np.float64(0.00285302626698087)) {2: 1, 4: 6, 5: 9}
+kw Mathematics KruskalResult(statistic=np.float64(21.69141977683726), pvalue=np.float64(0.00023084960475992623)) {1: 2, 2: 4, 3: 4, 4: 4, 5: 11}
+eps2 0.8677534652602216
+1 2 2 5 1.06 3.69 MW [10.      0.0952  1.    ]
+2 3 5 4 0.94 3.78 MW [2.00e+01 1.59e-02 1.00e+00]
+3 4 4 10 0.87 3.25 MW [4.0e+01 5.8e-03 1.0e+00]
+4 5 10 20 1.26 2.43 MW [200.   0.   1.]
+         th  score   pct   dur  exits     n    se
+th     1.00   0.99  0.98  0.44  -0.12  0.56  0.50
+score  0.99   1.00  0.98  0.41  -0.14  0.56  0.51
+pct    0.98   0.98  1.00  0.45  -0.11  0.56  0.51
+dur    0.44   0.41  0.45  1.00   0.38  0.16  0.11
+exits -0.12  -0.14 -0.11  0.38   1.00 -0.19 -0.10
+n      0.56   0.56  0.56  0.16  -0.19  1.00  0.79
+se     0.50   0.51  0.51  0.11  -0.10  0.79  1.00
+           th   score     pct     dur   exits       n      se
+th     0.0000  0.0000  0.0000  0.0037  0.4707  0.0001  0.0008
+score  0.0000  0.0000  0.0000  0.0084  0.3886  0.0001  0.0007
+pct    0.0000  0.0000  0.0000  0.0033  0.4741  0.0001  0.0007
+dur    0.0037  0.0084  0.0033  0.0000  0.0142  0.3321  0.5054
+exits  0.4707  0.3886  0.4741  0.0142  0.0000  0.2436  0.5334
+n      0.0001  0.0001  0.0001  0.3321  0.2436  0.0000  0.0000
+se     0.0008  0.0007  0.0007  0.5054  0.5334  0.0000  0.0000
+English
+{'score': (np.float64(0.999), np.float64(0.0)), 'pct': (np.float64(0.977), np.float64(0.0)), 'dur': (np.float64(-0.016), np.float64(0.9541)), 'exits': (np.float64(-0.394), np.float64(0.131)), 'se': (np.float64(0.624), np.float64(0.0098))}
+Mathematics
+{'score': (np.float64(0.984), np.float64(0.0)), 'pct': (np.float64(0.989), np.float64(0.0)), 'dur': (np.float64(0.704), np.float64(0.0001)), 'exits': (np.float64(-0.045), np.float64(0.8312)), 'se': (np.float64(0.442), np.float64(0.0269))}
+rel English 0.6719040892314727 0.448125 0.878325
+rel Mathematics 0.9229616861826698 0.45319999999999994 0.8882719999999998
+rel all 0.8907364538784478 0.45121951219512196 0.884390243902439
+ceiling 10 {'English': 2, 'Mathematics': 8} 1.99 3.13
+pct by level {1: 0.175, 2: 0.342, 3: 0.5, 4: 0.599, 5: 0.811}
+11 SignificanceResult(statistic=np.float64(0.36698792170878686), pvalue=np.float64(0.26691102733162075)) PearsonRResult(statistic=np.float64(0.373084258092652), pvalue=np.float64(0.2584337436890963))
+items              min  max   mean
+subj                        
+English       17   20  18.75
+Mathematics   18   20  19.12
+LinregressResult(slope=np.float64(0.15312674438482335), intercept=np.float64(0.4924585368366948), rvalue=np.float64(0.9846171661110549), pvalue=np.float64(3.6469439598192626e-31), stderr=np.float64(0.004351188414071926), intercept_stderr=np.float64(0.007228532681428374))
+
+===== 3. SIMULATION OUTPUT (raw output of sim.py) =====
+median th 1.09 p10,p90 [-1.05  2.66] sd 1.365614308296596 range -2.24 3.13
+S 1.0 meanSE 0.563 min 0.47 max 1.14 SE>0.6 10 extreme p 12 info/item 0.177
+S 1.5 meanSE 0.568 min 0.49 max 1.06 SE>0.6 10 extreme p 10 info/item 0.168
+S 2.0 meanSE 0.578 min 0.52 max 0.97 SE>0.6 10 extreme p 9 info/item 0.158
+adaptive: SE mean 0.45121951219512196 min 0.44 max 0.48 extreme p obs 10 info/item 0.26064170707547546
+adaptive extreme list pct>.8 9 pct<.2 1  fixed >.8 3 <.2 7
+items for fixed to reach SE .45: mean 33.2388549506644 median 26.598455217175413 max 110.99040984051291
+corr fixed SE vs th SignificanceResult(statistic=np.float64(-0.13416441461075754), pvalue=np.float64(0.4029890422899158))
+        min   max
+level            
+1     -2.24 -1.89
+2     -1.34 -0.67
+3     -0.21  0.15
+4      0.35  1.09
+5      1.30  3.13
+cuts [np.float64(-1.615), np.float64(-0.44), np.float64(0.25), np.float64(1.195)]
+delta 0.1 within 1 0.024
+delta 0.2 within 11 0.268
+delta 0.3 within 17 0.415
+delta 0.5 within 25 0.61
+delta 0.1 raw gap items mean 0.34 min 0.09 max 0.42 pct pts 1.7
+delta 0.2 raw gap items mean 0.67 min 0.16 max 0.83 pct pts 3.4
+delta 0.3 raw gap items mean 1.01 min 0.24 max 1.25 pct pts 5.0
+delta 0.5 raw gap items mean 1.68 min 0.36 max 2.08 pct pts 8.4
+misclass adaptive obs 0.20210860530840863 fixed 0.2338905957348239
+1.0 0.23114748927846737
+2.0 0.23774575405305853
+ideal adaptive 20 items p=.5 SE 0.4472135954999579
+Eng {'mean': {1: 1.24, 2: 1.14}, 'size': {1: 9, 2: 7}}
+Mat {'mean': {1: 0.94, 2: 0.2}, 'size': {1: 21, 2: 4}}
+
+===== 4. KEY NUMBERS USED IN THE REPORT (R.json) =====
+{"R": {"mis_fix": 0.2338905957348239, "mis_ad": 0.20210860530840863, "mis_03": 0.1449511829132808, "se_fix_mean": 0.5679658133678258, "se_fix_max": 1.0600839116009606, "se_ad_mean": 0.45121951219512196, "se_ad_max": 0.48, "se_fix_gt6": 10.0, "ipi_fix": 0.168389370089856, "ipi_ad": 0.26064170707547546, "need_mean": 33.2388549506644, "need_med": 26.598455217175413, "need_max": 110.99040984051291, "ext_fix": 10.0, "fix_easy": 3.0, "fix_hard": 7.0, "ext_ad": 10.0, "ad_easy": 9.0, "ad_hard": 1.0}, "cuts": [-1.615, -0.44, 0.25, 1.195], "vr": [[0.1, 0.3368740831084957, 1.6843704155424786, 1, 1], [0.2, 0.6735188325295531, 3.3675941626477655, 5, 6], [0.3, 1.0093012740545497, 5.046506370272748, 9, 9], [0.5, 1.6757461319868512, 8.378730659934256, 16, 12]], "cs": [[-0.5, 0.6727538233579695, 21.0, 20.0, 1.0, 0.2549007478596795], [0.5, 0.5741842367762446, 11.0, 7.0, 4.0, 0.2338002799317624], [1.09, 0.5679658133678258, 10.0, 3.0, 7.0, 0.2338905957348239], [2.0, 0.6299001895483308, 12.0, 0.0, 12.0, 0.246725763136606]], "ter": [["Lower third", "14", "-2.24", "0.53", "0.4471428571428571", "0.6464665852205566", "0.41525873507297656", "0.2154657507200055"], ["Middle third", "13", "0.67", "1.59", "0.44153846153846155", "0.4929329532152332", "0.6434997750787225", "0.5179549096144169"], ["Upper third", "14", "1.76", "3.13", "0.4642857142857143", "0.559138411656788", "0.8642857142857142", "0.7335835425961309"]]}
+
+===== 5. CODE: tests (an_en.py) =====
+import pandas as pd, numpy as np
+from scipy import stats
+d=pd.read_pickle('d.pkl'); d['subj']=d.subj.map({'Mat':'Mathematics','Eng':'English'})
+d['foc']=np.where(d.exits>0,'with exits','no exits')
+res={}
+def desc(g,c): x=g[c]; return [len(x),x.mean(),x.median(),x.std(),x.min(),x.max()]
+for c in ['th','score','pct','dur','exits','se']:
+    for s,g in d.groupby('subj'): print(c,s,np.round(desc(g,c),3))
+    print(c,'all',np.round(desc(d,c),3))
+def mw(a,b):
+    u=stats.mannwhitneyu(a,b,alternative='two-sided'); r=2*u.statistic/(len(a)*len(b))-1; return u.statistic,u.pvalue,r
+M=d[d.subj=='Mathematics']; E=d[d.subj=='English']
+for c in ['th','score','pct','dur']:
+    print('MW',c,np.round(mw(M[c],E[c]),4))
+print('foc all th',np.round(mw(d[d.exits>0].th,d[d.exits==0].th),4),(d.exits>0).sum())
+print('foc all pct',np.round(mw(d[d.exits>0].pct,d[d.exits==0].pct),4))
+for s,g in d.groupby('subj'):
+    if (g.exits>0).sum()>1: print('foc',s,(g.exits>0).sum(),np.round(mw(g[g.exits>0].th,g[g.exits==0].th),4))
+# shapiro
+for s,g in d.groupby('subj'): print('shapiro',s,stats.shapiro(g.th))
+print('shapiro all',stats.shapiro(d.th))
+# kruskal
+print('kw all',stats.kruskal(*[g.th for _,g in d.groupby('level')]))
+for s,g in d.groupby('subj'):
+    gs=[x.th for _,x in g.groupby('level') if len(x)>0]; print('kw',s,stats.kruskal(*gs),g.level.value_counts().sort_index().to_dict())
+# eps2
+H=stats.kruskal(*[g.th for _,g in d.groupby('level')]).statistic; print('eps2',H/(len(d)-1))
+# pairs
+for a in range(1,5):
+    x=d[d.level==a].th;y=d[d.level==a+1].th
+    sp=np.sqrt(((len(x)-1)*x.var()+(len(y)-1)*y.var())/(len(x)+len(y)-2)) if len(x)>1 else np.nan
+    print(a,a+1,len(x),len(y),round(y.mean()-x.mean(),2),round((y.mean()-x.mean())/sp,2), 'MW',np.round(mw(y,x),4))
+# corr matrix
+cols=['th','score','pct','dur','exits','n','se']
+print(d[cols].corr(method='spearman').round(2))
+P=pd.DataFrame({a:{b:stats.spearmanr(d[a],d[b])[1] for b in cols} for a in cols}); print(P.round(4))
+for s,g in d.groupby('subj'):
+    print(s); print({c:(round(stats.spearmanr(g.th,g[c])[0],3),round(stats.spearmanr(g.th,g[c])[1],4)) for c in ['score','pct','dur','exits','se']})
+# reliability
+for s,g in list(d.groupby('subj'))+[('all',d)]:
+    print('rel',s,1-(g.se**2).mean()/g.th.var(), g.se.mean(), 1.96*g.se.mean())
+print('ceiling',(d.score==200).sum(), d[d.score==200].groupby('subj').size().to_dict(), d[d.score==200].th.min(),d[d.score==200].th.max())
+print('pct by level',d.groupby('level').pct.mean().round(3).to_dict())
+# eng-mat paired
+p=d.pivot_table(index='sid',columns='subj',values='th').dropna(); print(len(p),stats.spearmanr(p['English'],p['Mathematics']),stats.pearsonr(p['English'],p['Mathematics']))
+print('items',d.groupby('subj').n.agg(['min','max','mean']))
+# slope th vs pct linear
+print(stats.linregress(d.th,d.pct))
+
+===== 6. CODE: simulation (sim.py) =====
+import pandas as pd, numpy as np
+from scipy import stats
+d=pd.read_pickle('d.pkl'); th=d.th.values
+sig=lambda x:1/(1+np.exp(-x))
+med=np.median(th); print('median th',med,'p10,p90',np.percentile(th,[10,90]),'sd',th.std(ddof=1),'range',th.min(),th.max())
+def fixed(S,n=20,shift=0.0,center=med):
+    b=center+np.linspace(-S,S,n)+shift
+    P=sig(th[:,None]-b[None,:]); info=(P*(1-P)).sum(1); return P.mean(1),1/np.sqrt(info),P.sum(1),info
+for S in (1.0,1.5,2.0):
+    mp,se,raw,info=fixed(S)
+    print('S',S,'meanSE',se.mean().round(3),'min',se.min().round(2),'max',se.max().round(2),'SE>0.6',(se>.6).sum(),'extreme p',((mp>.8)|(mp<.2)).sum(),'info/item',(info/20).mean().round(3))
+mp,se,raw,info=fixed(1.5)
+print('adaptive: SE mean',d.se.mean(),'min',d.se.min(),'max',d.se.max(),'extreme p obs',((d.pct>.8)|(d.pct<.2)).sum(), 'info/item',((1/d.se**2)/d.n).mean())
+print('adaptive extreme list pct>.8',(d.pct>.8).sum(),'pct<.2',(d.pct<.2).sum(),' fixed >.8',(mp>.8).sum(),'<.2',(mp<.2).sum())
+print('items for fixed to reach SE .45: mean',( (1/.45**2)/ (info/20)).mean(), 'median',np.median((1/.45**2)/(info/20)),'max',((1/.45**2)/(info/20)).max())
+print('corr fixed SE vs th',stats.spearmanr(th,se))
+# cutoffs
+lv=d.groupby('level').th.agg(['min','max']); print(lv)
+cuts=[(lv.loc[l,'max']+lv.loc[l+1,'min'])/2 for l in range(1,5)]; print('cuts',cuts)
+dist=np.min(np.abs(th[:,None]-np.array(cuts)[None,:]),1)
+for dl in (0.1,0.2,0.3,0.5): print('delta',dl,'within',(dist<dl).sum(), (dist<dl).mean().round(3))
+# raw score gap between forms differing by delta
+for dl in (0.1,0.2,0.3,0.5):
+    _,_,raw2,_=fixed(1.5,shift=dl); gap=raw-raw2; print('delta',dl,'raw gap items mean',gap.mean().round(2),'min',gap.min().round(2),'max',gap.max().round(2),'pct pts',(gap/20*100).mean().round(1))
+# raw-score per logit
+_,_,rawA,_=fixed(1.5)
+# misclassification prob
+def mis(se):
+    z=dist/se; return stats.norm.cdf(-z).mean()
+print('misclass adaptive obs',mis(d.se.values),'fixed',mis(se))
+for S in (1.0,2.0):
+    print(S,mis(fixed(S)[1]))
+# 20-item adaptive ideal SE
+print('ideal adaptive 20 items p=.5 SE',1/np.sqrt(20*.25))
+# order effect
+for s,g in d.groupby('subj'): print(s,g.groupby('order').th.agg(['mean','size']).round(2).to_dict())
+
+===== 7. CODE: report build (en_build.py) =====
+import pandas as pd, numpy as np, matplotlib
+matplotlib.use('Agg')
+import matplotlib.pyplot as plt, seaborn as sns
+from scipy import stats
+from docx import Document
+from docx.shared import Pt, Cm, RGBColor
+from docx.enum.text import WD_ALIGN_PARAGRAPH
+from docx.enum.table import WD_TABLE_ALIGNMENT
+from docx.oxml.ns import qn
+from docx.oxml import OxmlElement
+
+d=pd.read_pickle('d.pkl'); d['subj']=d.subj.map({'Mat':'Mathematics','Eng':'English'})
+th=d.th.values; sig=lambda x:1/(1+np.exp(-x)); med=float(np.median(th))
+def fixed(S=1.5,n=20,shift=0.0,center=med,t=th):
+    b=center+np.linspace(-S,S,n)+shift; P=sig(np.atleast_1d(t)[:,None]-b[None,:]); info=(P*(1-P)).sum(1)
+    return P.mean(1),1/np.sqrt(info),P.sum(1),info
+mp,sef,raw,info=fixed()
+d['mp_fix']=mp; d['se_fix']=sef
+lv=d.groupby('level').th.agg(['min','max']); cuts=np.array([(lv.loc[l,'max']+lv.loc[l+1,'min'])/2 for l in range(1,5)])
+dist=np.min(np.abs(th[:,None]-cuts[None,:]),1)
+mis=lambda se: stats.norm.cdf(-dist/np.asarray(se)).mean()
+R={}
+R['mis_fix']=mis(sef); R['mis_ad']=mis(d.se.values); R['mis_03']=mis(np.full(len(d),0.30))
+R['se_fix_mean']=sef.mean(); R['se_fix_max']=sef.max(); R['se_ad_mean']=d.se.mean(); R['se_ad_max']=d.se.max()
+R['se_fix_gt6']=int((sef>.6).sum()); R['ipi_fix']=(info/20).mean(); R['ipi_ad']=((1/d.se**2)/d.n).mean()
+need=(1/.45**2)/(info/20); R['need_mean']=need.mean(); R['need_med']=np.median(need); R['need_max']=need.max()
+ext_fix=((mp>.8)|(mp<.2)); ext_ad=((d.pct>.8)|(d.pct<.2))
+R['ext_fix']=int(ext_fix.sum()); R['fix_easy']=int((mp>.8).sum()); R['fix_hard']=int((mp<.2).sum())
+R['ext_ad']=int(ext_ad.sum()); R['ad_easy']=int((d.pct>.8).sum()); R['ad_hard']=int((d.pct<.2).sum())
+# tertiles
+d['ter']=pd.qcut(d.th,3,labels=['Lower third','Middle third','Upper third'])
+ter=d.groupby('ter',observed=True).agg(n=('th','size'),lo=('th','min'),hi=('th','max'),se_ad=('se','mean'),se_fix=('se_fix','mean'),p_ad=('pct','mean'),p_fix=('mp_fix','mean'))
+print(ter); print(R)
+# variant shift
+vr=[]
+for dl in (0.1,0.2,0.3,0.5):
+    _,_,raw2,_=fixed(shift=dl); gap=(raw-raw2)
+    T2=th[:,None]; C2=cuts[None,:]
+    harder=int(((T2-dl<C2)&(T2>=C2)).any(1).sum())   # lose level if form harder by dl (just above a cutoff)
+    easier=int(((T2+dl>=C2)&(T2<C2)).any(1).sum())
+    vr.append((dl,gap.mean(),gap.mean()/20*100,harder,easier))
+print(vr)
+# center sensitivity
+cs=[]
+for c in (-0.5,0.5,med,2.0):
+    m2,s2,_,_=fixed(center=c); cs.append((c,s2.mean(),int(((m2>.8)|(m2<.2)).sum()),int((m2>.8).sum()),int((m2<.2).sum()),mis(s2)))
+print(cs)
+
+# ---------------- figures
+plt.rcParams.update({'font.family':'DejaVu Sans','font.size':10,'axes.spines.top':False,'axes.spines.right':False})
+C={'Mathematics':'#3b78d8','English':'#e5a03a'}; BL='#aec8f0'
+grid=np.linspace(-2.6,3.4,200)
+fig,ax=plt.subplots(figsize=(6,3.6))
+ax.hist(th,bins=np.arange(-2.5,3.51,.5),color=BL,edgecolor='#555'); ax.axvspan(med-1.5,med+1.5,color='orange',alpha=.15)
+ax.text(med-1.45,ax.get_ylim()[1]*.92,'item difficulties of the simulated\nfixed form (20 items)',fontsize=8,color='#a05a00')
+ax.set_xlabel('Student ability θ (logits)'); ax.set_ylabel('Number of test sessions'); fig.tight_layout(); fig.savefig('e1.png',dpi=170); plt.close()
+mg,sg,_,_=fixed(t=grid)
+fig,ax=plt.subplots(figsize=(6,3.8))
+ax.axhspan(.5,.6,color='green',alpha=.13); ax.text(-2.5,.615,'target zone 50–60%',color='green',fontsize=8)
+ax.plot(grid,mg,'k',lw=1.8,label='Fixed form (simulated expected % correct)')
+for s,g in d.groupby('subj'): ax.scatter(g.th,g.pct,s=24,c=C[s],alpha=.85,label=f'Adaptive prototype, observed ({s})')
+ax.set_xlabel('Student ability θ (logits)'); ax.set_ylabel('Share of correct answers'); ax.set_ylim(0,1.05); ax.legend(frameon=False,fontsize=7.5,loc='upper left',bbox_to_anchor=(0,1.0))
+fig.tight_layout(); fig.savefig('e2.png',dpi=170); plt.close()
+fig,ax=plt.subplots(figsize=(6,3.8))
+ax.plot(grid,sg,'k',lw=1.8,label='Fixed form, 20 items (simulated)')
+for s,g in d.groupby('subj'): ax.scatter(g.th,g.se,s=24,c=C[s],alpha=.85,label=f'Adaptive prototype, observed ({s})')
+ax.set_ylim(0,1.9); ax.set_xlabel('Student ability θ (logits)'); ax.set_ylabel('Standard error of θ (lower = more precise)'); ax.legend(frameon=False,fontsize=7.5,loc='upper center')
+fig.tight_layout(); fig.savefig('e3.png',dpi=170); plt.close()
+fig,ax=plt.subplots(figsize=(6,3.6)); xs=np.arange(4); w=.38
+ax.bar(xs-w/2,[v[3] for v in vr],w,color='#3b78d8',label='form harder by δ: students who drop one level')
+ax.bar(xs+w/2,[v[4] for v in vr],w,color='#e5a03a',label='form easier by δ: students who gain one level')
+ax.set_xticks(xs); ax.set_xticklabels([f'δ = {v[0]}' for v in vr]); ax.set_ylabel('Students (out of 41)'); ax.legend(frameon=False,fontsize=8,loc='upper left')
+fig.tight_layout(); fig.savefig('e4.png',dpi=170); plt.close()
+fig,ax=plt.subplots(figsize=(5.4,3.6))
+vals=[R['mis_fix'],R['mis_ad'],R['mis_03']]; ax.bar(['Fixed form\n(20 items)','Adaptive prototype\n(SE ≈ 0.45)','Adaptive, target\nSE = 0.30'],[v*100 for v in vals],color=['#999','#3b78d8','#2a9d5c'],width=.55)
+for i,v in enumerate(vals): ax.text(i,v*100+.5,f'{v*100:.0f}%',ha='center')
+ax.set_ylabel('Expected share of students\nplaced in the wrong level'); ax.set_ylim(0,max(vals)*100+6)
+fig.tight_layout(); fig.savefig('e5.png',dpi=170); plt.close()
+fig,ax=plt.subplots(figsize=(5.4,3.6))
+sns.boxplot(data=d,x='level',y='th',order=[1,2,3,4,5],color=BL,width=.45,fliersize=0,ax=ax); sns.stripplot(data=d,x='level',y='th',order=[1,2,3,4,5],color='#555',size=4,alpha=.6,jitter=.12,ax=ax)
+ax.set_xlabel('Level'); ax.set_ylabel('θ (logits)'); fig.tight_layout(); fig.savefig('e6.png',dpi=170); plt.close()
+fig,ax=plt.subplots(figsize=(5.4,3.6))
+for s,g in d.groupby('subj'): ax.scatter(g.th,g.score,s=24,c=C[s],alpha=.85,label=s)
+ax.axhline(200,ls='--',c='gray',lw=1); ax.text(-2.4,201.5,'score ceiling (200)',color='gray',fontsize=8); ax.set_ylim(90,210)
+ax.set_xlabel('θ (logits)'); ax.set_ylabel('Score'); ax.legend(frameon=False,loc='lower right'); fig.tight_layout(); fig.savefig('e7.png',dpi=170); plt.close()
+
+# ---------------- document
+BLUE=RGBColor(0x3E,0x6D,0xA9)
+doc=Document(); sec=doc.sections[0]; sec.page_width=Cm(21); sec.page_height=Cm(29.7)
+sec.left_margin=sec.right_margin=Cm(2.2); sec.top_margin=sec.bottom_margin=Cm(2)
+st=doc.styles['Normal']; st.font.name='Arial'; st.font.size=Pt(10); st.element.rPr.rFonts.set(qn('w:eastAsia'),'Arial'); st.paragraph_format.space_after=Pt(6); st.paragraph_format.line_spacing=1.15
+def H(t,l=1):
+    p=doc.add_paragraph(); r=p.add_run(t); r.bold=True; r.font.color.rgb=BLUE; r.font.size=Pt({0:20,1:15,2:12}[l]); p.paragraph_format.space_before=Pt({0:0,1:16,2:12}[l]); p.paragraph_format.keep_with_next=True
+def P(t,lead=None,it=False,sz=None):
+    p=doc.add_paragraph()
+    if lead: r=p.add_run(lead+' '); r.bold=True
+    r=p.add_run(t); r.italic=it
+    if sz:
+        for x in p.runs: x.font.size=Pt(sz)
+def B(t,lead=None):
+    p=doc.add_paragraph(style='List Bullet')
+    if lead: r=p.add_run(lead+' '); r.bold=True
+    p.add_run(t); p.paragraph_format.space_after=Pt(2)
+def bd(c,**kw):
+    pr=c._tc.get_or_add_tcPr(); b=OxmlElement('w:tcBorders'); pr.append(b)
+    for e,z in kw.items():
+        x=OxmlElement(f'w:{e}'); x.set(qn('w:val'),'single'); x.set(qn('w:sz'),str(z)); x.set(qn('w:color'),'333333'); b.append(x)
+def T(rows,header,widths=None,cap=None,note=None,fs=8.5,left_all=False):
+    if cap:
+        p=doc.add_paragraph(); r=p.add_run(cap); r.font.size=Pt(9); p.paragraph_format.space_after=Pt(2); p.paragraph_format.keep_with_next=True
+    t=doc.add_table(rows=1+len(rows),cols=len(header)); t.alignment=WD_TABLE_ALIGNMENT.LEFT; t.autofit=False
+    al=lambda j: WD_ALIGN_PARAGRAPH.LEFT if (j==0 or left_all) else WD_ALIGN_PARAGRAPH.RIGHT
+    for j,h in enumerate(header):
+        c=t.rows[0].cells[j]; c.text=''; r=c.paragraphs[0].add_run(h); r.font.size=Pt(fs); c.paragraphs[0].alignment=al(j); bd(c,top=12,bottom=6)
+    for i,row in enumerate(rows,1):
+        for j,v in enumerate(row):
+            c=t.rows[i].cells[j]; c.text=''; r=c.paragraphs[0].add_run(str(v)); r.font.size=Pt(fs); c.paragraphs[0].alignment=al(j)
+            if i==len(rows): bd(c,bottom=12)
+    for row in t.rows:
+        for c in row.cells:
+            for p in c.paragraphs: p.paragraph_format.space_after=Pt(1); p.paragraph_format.space_before=Pt(1); p.paragraph_format.line_spacing=1.0
+    if widths:
+        for j,w in enumerate(widths): t.columns[j].width=Cm(w)
+        for row in t.rows:
+            for j,w in enumerate(widths): row.cells[j].width=Cm(w)
+    if note:
+        p=doc.add_paragraph(); r=p.add_run(note); r.font.size=Pt(8.5); p.paragraph_format.space_before=Pt(3)
+    else: doc.add_paragraph().paragraph_format.space_after=Pt(2)
+def F(fn,cap,w=12):
+    doc.add_picture(fn,width=Cm(w)); doc.paragraphs[-1].alignment=WD_ALIGN_PARAGRAPH.CENTER
+    p=doc.add_paragraph(); r=p.add_run(cap); r.italic=True; r.font.size=Pt(8.5); p.alignment=WD_ALIGN_PARAGRAPH.CENTER
+f=lambda x,k=2:f'{x:.{k}f}'
+pf=lambda p:'< .001' if p<.001 else '.'+f'{p:.3f}'.split('.')[1]
+def mw(a,b):
+    u=stats.mannwhitneyu(a,b,alternative='two-sided'); return u.statistic,u.pvalue,2*u.statistic/(len(a)*len(b))-1
+M=d[d.subj=='Mathematics']; E=d[d.subj=='English']
+
+H('A fixed test for everyone vs. an adaptive test: data analysis',0)
+P('Revised analysis for the updated research question. Report format follows the jamovi-style layout (descriptives, tests, plots) with a written interpretation after each block.',it=True)
+
+H('1. Research question')
+P('In the NMT everyone receives a fixed set of items. For some students the items are too easy, for others too hard, and in both cases they say little about the student’s level. In addition, different variants on different days are perceived as unequal conditions. According to the KSE Institute survey (May 2026), different variants are named as a cause of inequality by 68% of 11th-graders (n = 1,067) and 71% of first-year students (n = 251). Only 8% of teachers (n = 416) believe the test reflects exclusively real knowledge; 35% say it measures both knowledge and test-taking skills.')
+P('Research question: does one fixed item set measure students well across the whole ability range and fairly across test days, and would a level-adaptive test (IRT scoring) improve on this?',lead='')
+B('A fixed form leaves many students with items that are too easy or too hard (expected share correct above 80% or below 20%), which carry little information.',lead='H1 (fit).')
+B('The precision of a fixed form varies strongly with ability; an adaptive test equalises it.',lead='H2 (precision).')
+B('Small, unequated differences in difficulty between variants shift raw scores and levels noticeably; IRT scoring is invariant to which items a student received.',lead='H3 (variants).')
+P('Balance from the same KSE report: 62% of first-years and 52% of 11th-graders consider the conditions equal, 85% of teachers agree the NMT provides equal conditions, and teachers who disagree mostly point to war-related factors (security, air raid alerts), not to test design. The survey measures perceptions, not measured inequality. This analysis asks whether the perception is plausible as a property of measurement.',lead='Context.')
+
+H('2. Data and methods')
+P('Data: 41 sessions of the adaptive prototype (16 English, 25 Mathematics; 11 students took both). Per session: ability θ (logits), standard error SE, score (100–200), level (1–5), correct answers and items administered (17–20), duration, window exits.')
+P('Because the sheet contains no real fixed-form NMT data, the fixed form is simulated. Assumptions: a Rasch (1PL) model; a 20-item fixed form with difficulties evenly spread over ±1.5 logits around the sample median θ (' + f(med) + '); the observed θ values are treated as true abilities. Under this model the information of an item is p(1−p), SE = 1/√(sum of information), and the expected share correct is the mean of p. Sensitivity checks vary the spread (±1.0 and ±2.0), the centre of the form, and the number of items. Level cutoffs are estimated as midpoints in the gaps between adjacent levels (' + ', '.join(f(c) for c in cuts) + '). Statistical tests are non-parametric (Mann–Whitney U, Kruskal–Wallis, Spearman); all p-values are descriptive and uncorrected. Analysis: Python (scipy).')
+
+H('3. Results')
+H('3.1 Descriptives',2)
+vars_=[('th','θ',2),('score','Score',1),('pct','Share correct',3),('se','SE',3),('dur','Duration',1)]
+sl=[('N',lambda x:len(x)),('Mean',lambda x:x.mean()),('Median',lambda x:x.median()),('SD',lambda x:x.std()),('Minimum',lambda x:x.min()),('Maximum',lambda x:x.max())]
+rows=[]
+for nm,fn in sl:
+    for s,g in [('English',E),('Mathematics',M)]:
+        rows.append([nm if s=='English' else '',s]+[(str(int(fn(g[c]))) if nm=='N' else f(fn(g[c]),k)) for c,_,k in vars_])
+T(rows,['','Subject']+[v[1] for v in vars_],widths=[2.3,3,2.2,2.2,2.6,2.2,2.4],cap='Descriptives')
+P(f'Ability varies widely: θ spans {f(th.min())} to {f(th.max())} logits (SD {f(th.std(ddof=1))}), about 5.4 logits, with 10th and 90th percentiles at {f(np.percentile(th,10))} and {f(np.percentile(th,90))}. Mathematics is far more heterogeneous than English (SD {f(M.th.std())} vs {f(E.th.std())}) and takes twice as long (median {f(M.dur.median(),1)} vs {f(E.dur.median(),1)}). This heterogeneity is the core problem for any single fixed form: one set of items must serve students who are about five logits apart.',lead='Interpretation.')
+F('e1.png','Figure 1. Distribution of student ability and the difficulty range of the simulated fixed form.',w=11)
+
+H('3.2 H1: item–student fit',2)
+rows=[[ 'Fixed form (simulated)',f'{R["ext_fix"]} / 41',R['fix_easy'],R['fix_hard'],f(ter.p_fix.iloc[0],2),f(ter.p_fix.iloc[2],2)],
+      ['Adaptive prototype (observed)',f'{R["ext_ad"]} / 41',R['ad_easy'],R['ad_hard'],f(ter.p_ad.iloc[0],2),f(ter.p_ad.iloc[2],2)]]
+T(rows,['','In uninformative zone (share correct > .80 or < .20)','Too easy','Too hard','Mean share correct, lower third','Mean share correct, upper third'],widths=[3.8,3.6,1.6,1.6,2.8,2.8],cap='Item–student fit')
+F('e2.png','Figure 2. Share of correct answers vs ability: fixed form (curve) and adaptive prototype (points).',w=12.5)
+sens=', '.join(f'centre {c:+.2f}: {n} of 41 students ({e} too easy, {h} too hard)' for c,s,n,e,h,m in cs)
+P(f'H1 is only partly supported. A fixed form centred on the sample median puts {R["ext_fix"]} of 41 students in the uninformative zone ({R["fix_hard"]} too hard, {R["fix_easy"]} too easy). The adaptive prototype also leaves {R["ext_ad"]} students there, but {R["ad_easy"]} of them are too easy: it fixes the bottom and the middle of the scale but not the top, because the item bank lacks hard items. Share correct in the adaptive data still rises from {f(d[d.level==1].pct.mean(),2)} (level 1) to {f(d[d.level==5].pct.mean(),2)} (level 5) and correlates almost perfectly with θ (Spearman ρ = {f(stats.spearmanr(d.th,d.pct)[0])}); in an ideal adaptive test it would stay near 50–60% for everybody. Sensitivity to the centre of the fixed form: {sens}. The result therefore depends on where the form is centred relative to the real population, which this sample cannot tell us.',lead='Interpretation.')
+
+H('3.3 H2: precision across the ability range',2)
+rows=[]
+for l,r in ter.iterrows(): rows.append([l,int(r.n),f'{r.lo:.2f} to {r.hi:.2f}',f(r.se_fix,3),f(r.se_ad,3)])
+rows.append(['All students',41,f'{th.min():.2f} to {th.max():.2f}',f(R['se_fix_mean'],3),f(R['se_ad_mean'],3)])
+T(rows,['Ability group','N','θ range','SE, fixed form (simulated)','SE, adaptive (observed)'],widths=[3.4,1.2,3.6,4,3.8],cap='Standard error of θ by ability group')
+F('e3.png','Figure 3. Standard error of θ vs ability: fixed form (curve) and adaptive prototype (points).',w=12.5)
+P(f'H2 is supported. The adaptive prototype measures all students with almost the same precision (SE {f(d.se.min())}–{f(d.se.max())}), while the simulated fixed form ranges from {f(sef.min())} to {f(R["se_fix_max"])}; for {R["se_fix_gt6"]} of 41 students (the extremes) its SE exceeds 0.6. Per item, the adaptive prototype delivers {f(R["ipi_ad"]/R["ipi_fix"]*100-100,0)}% more information ({f(R["ipi_ad"],3)} vs {f(R["ipi_fix"],3)}). To reach the adaptive SE of 0.45, the fixed form would need on average {f(R["need_mean"],0)} items (median {f(R["need_med"],0)}, up to {f(R["need_max"],0)} for the most extreme students) instead of 20. In measurement terms, equal precision for everyone is itself a form of equal conditions. An important caveat from the data: within the adaptive prototype, SE rises with ability (Spearman ρ = {f(stats.spearmanr(d.th,d.se)[0])}, p < .001), again because of the missing hard items.',lead='Interpretation.')
+
+H('3.4 H3: variants of different difficulty',2)
+rows=[[f'{v[0]}',f(v[1]),f(v[2],1),v[3],v[4]] for v in vr]
+T(rows,['Difficulty gap δ between two variants (logits)','Raw-score gap (items out of 20)','Raw-score gap (percentage points)','Students dropping one level (harder form)','Students gaining one level (easier form)'],widths=[4.2,3,3,3.2,3.2],cap='Effect of unequated variants (simulation)',note=f'Level cutoffs estimated at θ = {", ".join(f(c) for c in cuts)}. Counts show students within δ of a cutoff on the relevant side. Typical level step in the data: about 1 logit.')
+F('e4.png','Figure 4. Students who would change level if two variants differed in difficulty by δ and scores were not equated.',w=11.5)
+P(f'H3 is supported conditionally. If two variants differ by only 0.3 logits (about one item out of 20, {f(vr[2][2],1)} percentage points) and the scores are not equated, {vr[2][3]} students would drop one level on the harder variant and {vr[2][4]} would gain one on the easier variant. A 0.3 logit gap is roughly a third of the step between adjacent levels. With IRT scoring, θ is estimated from the calibrated difficulty of the items actually answered, so the same student receives the same θ (within SE) whichever items were drawn. Real NMT variants may be equated and their true difficulty gaps are unknown to us, so this shows how large the consequences could be, not that they occur. The KSE survey reports the same concern as a perception, and the Ukrainian assessment centre itself recommends publishing variant comparability indices.',lead='Interpretation.')
+
+H('3.5 Classification accuracy',2)
+F('e5.png','Figure 5. Expected share of students placed in the wrong level (model-based).',w=9.5)
+P(f'Expected misclassification is {f(R["mis_fix"]*100,0)}% for the fixed form and {f(R["mis_ad"]*100,0)}% for the adaptive prototype: a gain of only about {f((R["mis_fix"]-R["mis_ad"])*100,0)} percentage points, because five narrow levels demand a precision (SE ≈ 0.30 or better) that neither design reaches with 20 items. At the target SE of 0.30 the expected error would fall to {f(R["mis_03"]*100,0)}%. The adaptive design is clearly better on precision at the extremes, but fine-grained levels need both more precise measurement and fewer levels.',lead='Interpretation.')
+
+H('3.6 Does the prototype separate levels? Other checks',2)
+Hk=stats.kruskal(*[g.th for _,g in d.groupby('level')]); eps=Hk.statistic/(len(d)-1)
+rows=[]
+for l,g in d.groupby('level'): rows.append([f'Level {l}',len(g),f(g.th.mean()),f(g.th.std()),f(g.score.mean(),1),f(g.pct.mean(),3),f(g.se.mean(),3)])
+T(rows,['Group','N','θ mean','θ SD','Score mean','Share correct','SE mean'],widths=[2.6,1.4,2.2,2.2,2.6,2.8,2.4],cap='Group descriptives by level',note=f'Kruskal–Wallis: χ²(4) = {f(Hk.statistic)}, p {pf(Hk.pvalue)}, ε² = {f(eps)}. Levels are probably defined by θ thresholds, so the test is partly circular.')
+F('e6.png','Figure 6. θ by level.',w=9.5)
+u1=mw(M.th,E.th); u2=mw(M.dur,E.dur); fo=d[d.exits>0]; nf=d[d.exits==0]; u3=mw(fo.th,nf.th)
+rows=[['θ: Mathematics vs English',f(u1[0],1),pf(u1[1]),f(u1[2])],['Duration: Mathematics vs English',f(u2[0],1),pf(u2[1]),f(u2[2])],['θ: window exits vs none',f(u3[0],1),pf(u3[1]),f(u3[2])]]
+T(rows,['Comparison (Mann–Whitney U)','U','p','Rank-biserial r'],widths=[6.5,2.6,2.2,3.2],cap='Independent Samples tests')
+F('e7.png','Figure 7. θ and score: ceiling at 200.',w=9.5)
+P(f'Levels are cleanly separated (steps of 0.9–1.3 logits between adjacent levels, 2.4–3.8 within-level SD). Score is a monotone transform of θ clipped at 200 (ρ = {f(stats.spearmanr(d.th,d.score)[0])}); {int((d.score==200).sum())} of 41 sessions hit the ceiling although their θ ranges from {f(d[d.score==200].th.min())} to {f(d[d.score==200].th.max())}, so the top of the scale is invisible. Mathematics and English do not differ in θ (p = {pf(u1[1])}; scales are not equated across subjects), but mathematics takes much longer (p = {pf(u2[1])}). Window exits are not related to lower θ (p = {pf(u3[1])}), which gives no evidence of cheating, though power is low.',lead='Interpretation.')
+
+H('4. Overall conclusions')
+B(f'Heterogeneity is the central problem: ability spans about 5 logits, and one 20-item form cannot be well matched to everyone. In the simulation about {R["ext_fix"]} of 41 students fall into the zone where items say little about their level.',lead='Fit (H1).')
+B(f'The adaptive prototype measures all students with similar precision (SE ≈ 0.45 vs up to {f(R["se_fix_max"])} for a fixed form) and delivers about {f(R["ipi_ad"]/R["ipi_fix"]*100-100,0)}% more information per item. This is the clearest advantage.',lead='Precision (H2).')
+B(f'Unequated variants differing by only 0.3 logits could move about {vr[2][3]} of 41 students down a level (harder variant) or up a level (easier variant). Adaptive IRT scoring removes the dependence on which items were drawn, provided the bank is well calibrated.',lead='Variants (H3).')
+B('The prototype does not fix the top of the scale (bank too easy, score capped at 200, SE rises with θ), and level classification is still noisy (≈ 20% expected error).',lead='Limits of the prototype.')
+B('The KSE figures describe how students and teachers perceive the test. The data here show that the perceived problems (poor fit, unequal precision, variant dependence) are plausible measurement properties of fixed forms. They do not show that the NMT has them to this degree.',lead='Link to the survey.')
+
+H('5. Proposed solution')
+T([['Item bank','Calibrated IRT parameters; add hard items for θ > 2 and easy items for θ < −1.5'],
+   ['Selection','Maximum information at current θ with exposure control (Sympson–Hetter); content balancing'],
+   ['Scoring','θ-based score without cap at 200; same scale regardless of items drawn'],
+   ['Stopping','SE < 0.30 or 30 items; fewer, broader reporting levels if SE stays above 0.30'],
+   ['Template items','Generate items from templates with random parameters so patterns cannot be memorised'],
+   ['Transparency','Publish a variant-comparability report: difficulty and SE by ability group (as recommended for NMT variants)']],
+  ['Component','Action'],widths=[3.4,12.4],cap='Prototype specification',left_all=True)
+T([['Share correct, all ability groups','50–60% (now 17–100%)','|ρ(θ, share correct)| → 0'],
+   ['Precision','SE ≤ 0.30 for all θ (now 0.44–0.48 adaptive; up to 1.06 fixed)','SE by ability group'],
+   ['Ceiling','< 2% of sessions at the scale limit (now 24%)','Share of score = 200'],
+   ['Variant invariance','θ difference between two item sets < 0.1 logit','Parallel-form comparison']],
+  ['Metric','Target','How measured'],widths=[4,7.2,4.6],cap='Success criteria',left_all=True)
+
+H('6. Limitations')
+B('Small sample (41 sessions); the sample is skewed to high ability (median θ ' + f(med) + ').')
+B('The fixed-form results are simulated under a 1PL model with assumed difficulties; real NMT forms, scoring and equating are not in the data.')
+B('Observed θ is treated as true ability; level cutoffs are inferred from gaps between levels.')
+B('No item-level data and no repeated testing, so the original “pattern preparation” hypothesis cannot be tested here.')
+B('Survey figures are perceptions from the KSE Institute report and are not independently verified here.')
+
+H('References')
+for s in ['[1] KSE Institute, Center for Education Research in Emergencies (2026, May). Attitudes toward the NMT and the university admission mechanism in wartime: survey of the population, students and teachers (interim report). institute.kse.ua',
+ '[2] Kerby, D. S. (2014). The simple difference formula: An approach to teaching nonparametric correlation. Comprehensive Psychology, 3, 2165–2228.',
+ '[3] Embretson, S. E., & Reise, S. P. (2000). Item Response Theory for Psychologists. Lawrence Erlbaum.',
+ '[4] van der Linden, W. J., & Glas, C. A. W. (Eds.). (2010). Elements of Adaptive Testing. Springer.',
+ '[5] Python 3, scipy, seaborn, matplotlib.']: P(s,sz=9)
+doc.save('/mnt/user-data/outputs/NMT_analysis_report_v2_EN.docx')
+import json; json.dump({'R':{k:float(v) for k,v in R.items()},'cuts':[float(c) for c in cuts],'vr':vr,'cs':[[float(x) for x in c] for c in cs],'ter':ter.reset_index().astype(str).values.tolist()},open('R.json','w'))
